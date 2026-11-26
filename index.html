@@ -11,6 +11,19 @@
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="quiz-styles.css">
+
+<style id="hero3d-style">
+.hero3d-wrap{max-width:1100px;margin:18px auto;padding:0 16px}
+.hero3d-box{position:relative;border-radius:16px;overflow:hidden;background:#0b1020}
+#hero3d{display:block;width:100%;height:min(54vh,420px);min-height:260px;cursor:grab}
+.hero3d-cap{padding:10px 14px;font-size:14px;opacity:.85;text-align:center}
+.scroll-cue{display:block;text-align:center;padding:10px;font-size:15px;text-decoration:none}
+.landing-pso{max-width:1100px;margin:10px auto 26px;padding:0 16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.landing-pso section{border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:16px}
+.landing-pso h2{margin:0 0 8px;font-size:19px}
+.landing-pso p{margin:0;line-height:1.55}
+@media (prefers-reduced-motion:reduce){.scroll-cue{animation:none}}
+</style>
 </head>
 <body>
     <div class="container">
@@ -23,7 +36,17 @@
             <p class="tagline">Multi-Step Agentic AI Workflow for Intelligent Study Planning 🚀</p>
         </header>
 
-        <!-- Main Input Section -->
+        
+<div class="hero3d-wrap" id="hero3d-wrap">
+ <div class="hero3d-box"><canvas id="hero3d" aria-label="Interactive 3D scene"></canvas></div>
+ <p class="hero3d-cap">A study plan in 3D: six topic blocks held around one core, one for each step of the plan. Drag to turn it.</p>
+ <a class="scroll-cue" href="#input-pso">&#8595; Scroll to explore</a>
+</div>
+<div class="landing-pso" id="input-pso">
+<section><h2>The problem</h2><p>Students struggle to make study plans that fit the time they actually have. Static, one-size-fits-all tools do not adapt to the person or the syllabus.</p></section>
+<section><h2>The solution</h2><p>CramMaster runs a six-step workflow: it reads the syllabus, sorts topics, finds related material, builds questions and hints, sets milestones, and lays the work into a timed plan.</p></section>
+<section><h2>The outcome</h2><p>You get a study plan with topics, practice questions, a timeline and a study timer — ready to follow, export or share. Try it in the form below.</p></section>
+</div><!-- Main Input Section -->
         <section class="input-section">
             <div class="input-card">
                 <h2><i class="fas fa-magic"></i> Create Your Study Plan</h2>
@@ -266,5 +289,46 @@
 
     <script src="quiz-system.js"></script>
     <script src="script.js"></script>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module" id="hero3d-module">
+try{
+ const THREE=await import('three').catch(()=>null);
+ const canvas=document.getElementById('hero3d');
+ if(THREE&&canvas){
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(45,2,0.1,100); camera.position.set(0,1.6,9);
+  scene.add(new THREE.AmbientLight(0xffffff,0.7));
+  const key=new THREE.PointLight(0xffffff,60); key.position.set(4,6,6); scene.add(key);
+  const group=new THREE.Group(); scene.add(group);
+  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.35,metalness:.15},o||{}));
+  const sph=(c,r)=>new THREE.Mesh(new THREE.SphereGeometry(r,24,18),M(c));
+  const box=(c,w,h,d)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));
+  const line=(a,b,c)=>{const g=new THREE.BufferGeometry().setFromPoints([a,b]);return new THREE.Line(g,new THREE.LineBasicMaterial({color:c||0x8ea2ff}));};
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  
+  const cols=[0x38bdf8,0x4ade80,0xfacc15,0xf472b6,0xc084fc,0xfb923c];
+  const core=sph(0xffffff,0.65); group.add(core);
+  const topics=[];
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const s=box(cols[i],0.7,0.9,0.18);s.userData.a=a;group.add(s);topics.push(s);group.add(line(V(0,0,0),V(Math.cos(a)*3,Math.sin(a)*1.4,0)));}
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,0.045,10,90),M(0x8ea2ff,{emissive:0x223366})); ring.rotation.x=Math.PI/2.2; group.add(ring);
+  var tick=(t)=>{topics.forEach((s,i)=>{const a=s.userData.a+t*0.3;s.position.set(Math.cos(a)*3,Math.sin(a)*1.4,Math.sin(a)*1.2);s.rotation.y=a;});core.scale.setScalar(1+0.08*Math.sin(t*2));};
+
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let drag=false,px=0,ry=0.4,rx=0.15;
+  canvas.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointermove',e=>{if(drag){ry+=(e.clientX-px)*0.008;px=e.clientX;}});
+  canvas.addEventListener('pointerup',()=>{drag=false;});
+  function resize(){const w=canvas.clientWidth||800,h=canvas.clientHeight||320;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  window.addEventListener('resize',resize); resize();
+  let t=0;
+  function frame(){ t+=0.016; if(!drag&&!reduced) ry+=0.0035; group.rotation.y=ry; group.rotation.x=rx;
+    if(typeof tick==='function') tick(t);
+    renderer.render(scene,camera); if(!reduced&&!document.hidden) requestAnimationFrame(frame); }
+  frame();
+ }
+}catch(e){/* guarded no-op: page works without WebGL/CDN */}
+</script>
 </body>
 </html>
